@@ -53,9 +53,10 @@ fn parse_tree(bytes: &[u8], budget: &Arc<Budget>, depth: usize) -> Result<usvg::
     let text = std::str::from_utf8(bytes).map_err(|_| IconError::UnsupportedFormat)?;
     let data_budget = Arc::clone(budget);
     let path_budget = Arc::clone(budget);
-    let options = usvg::Options {
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(move |mime, data, _| {
+    let options = usvg::Options::default();
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(move |mime, data, _, _| {
                 resolve(&data_budget, || {
                     charge(&data_budget.images, 1, MAX_IMAGES)?;
                     if data.len() > MAX_INLINE_BYTES {
@@ -64,7 +65,7 @@ fn parse_tree(bytes: &[u8], budget: &Arc<Budget>, depth: usize) -> Result<usvg::
                     image(mime, data, &data_budget, depth)
                 })
             }),
-            resolve_string: Box::new(move |href, _| {
+            resolve_string: Box::new(move |href, _, _| {
                 resolve(&path_budget, || {
                     charge(&path_budget.images, 1, MAX_IMAGES)?;
                     let path = std::path::Path::new(href);
@@ -74,14 +75,14 @@ fn parse_tree(bytes: &[u8], budget: &Arc<Budget>, depth: usize) -> Result<usvg::
                 })
             }),
         },
-        ..usvg::Options::default()
+        ..usvg::Resolvers::default()
     };
     let result = if depth == 0 {
-        usvg::Tree::from_str(text, &options)
+        usvg::Tree::from_str(text, &options, &resolvers)
     } else {
         // Retain SVG's existing rule: nested SVG images cannot reference
         // external files. Inline images still use our shared-budget callback.
-        usvg::Tree::from_data_nested(bytes, &options)
+        usvg::Tree::from_data_nested(bytes, &options, &resolvers)
     };
     result.map_err(|e| IconError::Svg(e.to_string()))
 }
