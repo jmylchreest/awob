@@ -581,6 +581,9 @@ mod tests {
                     stream.write_all(b"{\"type\":\"ok\"}\n").unwrap();
                 }
             }
+            // A concurrently spawned test process can briefly hold a duplicate
+            // descriptor until exec. Make the mock's shutdown visible before join.
+            stream.shutdown(std::net::Shutdown::Both).unwrap();
         })
     }
 
