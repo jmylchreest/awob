@@ -193,6 +193,7 @@ jobs:
     if: always() && needs.prepare.result == 'success' && ((needs.ci.result == 'success' && needs.security.result == 'success') ||
       (github.event_name == 'pull_request' && needs.ci.result == 'skipped' && needs.security.result == 'skipped'))
   package-aur:
+    if: "!cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success'"
     name: render AUR PKGBUILDs
     needs: [prepare, build]
     permissions:
@@ -262,6 +263,7 @@ jobs:
           path: aur-staged/
 
   verify-artifacts:
+    if: "!cancelled() && needs.prepare.result == 'success' && needs.package-aur.result == 'success'"
     needs: [prepare, package-aur]
     permissions:
       contents: read
