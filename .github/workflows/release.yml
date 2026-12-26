@@ -76,19 +76,7 @@ jobs:
           fetch-depth: 0
 
       - id: version
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            version="${GITHUB_REF#refs/tags/v}"
-            echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "is_release=true" >> "$GITHUB_OUTPUT"
-          else
-            # Manual dispatch: derive a snapshot version.
-            base=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"(.*)".*/\1/')
-            commits=$(git rev-list --count HEAD)
-            sha=$(git rev-parse --short HEAD)
-            echo "version=${base}-dev.${commits}+${sha}" >> "$GITHUB_OUTPUT"
-            echo "is_release=false" >> "$GITHUB_OUTPUT"
-          fi
+        uses: jmylchreest/gha-extract-git-version@ae488acb29a83b8d0e39d5ad534a98f782ff3377
 
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -324,8 +312,10 @@ jobs:
     if: needs.prepare.outputs.is_release == 'true'
     permissions:
       contents: read
-    uses: ./.github/workflows/aur.yml
+    uses: jmylchreest/gha/.github/workflows/aur.yml@d94c78e59088474081882a40273000530b35b246
     with:
-      tag: ${{ format('v{0}', needs.prepare.outputs.version) }}
+      packages: awob-bin awob-listener-backlight-bin awob-listener-battery-bin awob-listener-keyboard-backlight-bin awob-listener-pipewire-bin awob-listener-power-profile-bin awob-listener-wob-bin awob-listeners-all
+      tag: ${{ github.ref_name }}
+      publish: true
     secrets:
-      AUR_KEY: ${{ secrets.AUR_KEY }}
+      aur_key: ${{ secrets.AUR_KEY }}

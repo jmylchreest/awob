@@ -75,36 +75,18 @@ sed -e "s/@VERSION@/${VERSION}/" -e "s/@SHA256@/${SHA256}/" \
 
 ## Retrying publication
 
-Use the **Publish AUR** workflow (`aur.yml`) on `main`, specifying the
-existing stable tag. Leave `dry_run` enabled to validate without writing,
-or disable it to publish. Set `package` to one AUR package name to retry
-only that package; the default is `all`. Publishing `all` or `awob-git`
-requires the latest release so an older retry cannot roll back its VCS recipe.
+Run the Arch packages workflow on main to preview the recipes using an existing stable release.
+Enable publication to retry the stable packages from the tagged checkout.
 
 ```sh
-gh workflow run aur.yml --ref main -f tag=v0.1.9 -F dry_run=true
-# After validation, publish the same existing release:
-gh workflow run aur.yml --ref main -f tag=v0.1.9 -F dry_run=false
+gh workflow run aur.yml --ref main -f tag=v0.1.10
+gh workflow run aur.yml --ref main -f tag=v0.1.10 -F publish=true
 ```
 
-This downloads the existing release, checks its archive checksum, compares
-all nine recipes with the tagged source, and generates `.SRCINFO` with
-`makepkg` before exposing the publishing credential. It does not rebuild
-binaries, replace assets, or move the tag. Using `main` means a publisher
-fix can recover an older release; rerunning the original failed release
-run would still use its old workflow code.
-
-Publication fetches and pushes through the same SSH remote with the pinned
-host key. It explicitly selects `master`, preserves existing history, skips
-unchanged packages, and verifies the remote commit after each push. It
-rejects downgrades and changed recipes for an already-published binary
-version. Concurrent updates fail safely; retry after inspecting the remote.
-VCS package versions remain install-time values, so unchanged `awob-git`
-recipes produce no release commit.
-
-Each package has a separate workflow result and summary. Git verification
-is authoritative for the push; the public AUR API can be checked separately
-for visibility and must not be confused with the Git result.
+The shared workflow checks the archive against GitHub's release digest and
+generates .SRCINFO without the publishing key. A separate job skips unchanged
+packages and rejects downgrades. Git recipe updates run on packaging changes
+to main. The local publisher tests remain available for comparison.
 
 Run the publisher regression suite locally with Python, Git and makepkg:
 
