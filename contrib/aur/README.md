@@ -7,12 +7,12 @@ listener at once, and a from-source VCS build.
 | Package | Source file | What it installs |
 |---|---|---|
 | `awob-bin` | `PKGBUILD-bin` | Daemon + CLI + stock themes + systemd user unit. The minimum viable install. |
-| `awob-listener-pipewire-bin` | `packages.toml` | PipeWire volume / mute listener. |
-| `awob-listener-battery-bin` | `packages.toml` | Battery + AC state listener. |
-| `awob-listener-backlight-bin` | `packages.toml` | Display backlight listener. |
-| `awob-listener-keyboard-backlight-bin` | `packages.toml` | Keyboard backlight listener. |
-| `awob-listener-power-profile-bin` | `packages.toml` | Power-profile listener (ACPI `platform_profile`). |
-| `awob-listener-wob-bin` | `packages.toml` | wob-protocol FIFO bridge. |
+| `awob-listener-pipewire-bin` | [`aur.yml`](../../.github/workflows/aur.yml) | PipeWire volume / mute listener. |
+| `awob-listener-battery-bin` | [`aur.yml`](../../.github/workflows/aur.yml) | Battery + AC state listener. |
+| `awob-listener-backlight-bin` | [`aur.yml`](../../.github/workflows/aur.yml) | Display backlight listener. |
+| `awob-listener-keyboard-backlight-bin` | [`aur.yml`](../../.github/workflows/aur.yml) | Keyboard backlight listener. |
+| `awob-listener-power-profile-bin` | [`aur.yml`](../../.github/workflows/aur.yml) | Power-profile listener (ACPI `platform_profile`). |
+| `awob-listener-wob-bin` | [`aur.yml`](../../.github/workflows/aur.yml) | wob-protocol FIFO bridge. |
 | `awob-listeners-all` | `PKGBUILD-listeners-all-bin` | Meta-package — depends on every `awob-listener-*-bin`. No payload. |
 | `awob-git` | `PKGBUILD-git` | From-source kitchen-sink build of `main`. Installs daemon + CLI + every official listener + themes + systemd unit. |
 
@@ -48,7 +48,7 @@ awob-listeners-all` to `awob-git` (or back) with a single `pacman
 
 ## Maintainer notes
 
-The release workflow generates the six listener recipes from `packages.toml`
+The release workflow generates the six listener recipes from [`aur.yml`](../../.github/workflows/aur.yml)
 against the local archive. The core recipe retains its service rewrite and
 theme installation. The meta-package and Git recipe stay handwritten.
 All nine PKGBUILDs ship as release attachments under their existing names.
@@ -69,7 +69,7 @@ generates .SRCINFO without the publishing key. A separate job skips unchanged
 packages and rejects downgrades. Git recipe updates run on packaging changes
 to main. The local publisher tests remain available for comparison.
 
-Set GHA_AUR_DIR to a trusted checkout of the gha-aur revision pinned in release.yml for local preflight and publisher tests. Run the suite with Python 3.11+, Git and makepkg.
+Set GHA_AUR_DIR to a trusted checkout of the gha-aur revision pinned in release.yml for local preflight and publisher tests. Run the suite with Python 3.11+, PyYAML, Git and makepkg.
 
 ```sh
 python3 -m unittest discover -s contrib/aur -p 'test_*.py' -v

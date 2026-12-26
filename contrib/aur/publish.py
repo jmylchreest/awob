@@ -64,16 +64,16 @@ def check_pin(pin):
 def listeners(tag, assets, source):
     # Recreate the release attachments from the tagged manifest, never from
     # downloaded shell code. Older releases only have handwritten templates.
-    manifest = subprocess.run(["git", "show", f"{tag}:contrib/aur/packages.toml"],
+    manifest = subprocess.run(["git", "show", f"{tag}:.github/workflows/aur.yml"],
                               cwd=source, capture_output=True)
     if manifest.returncode:
         return {}
     generator = Path(os.environ["GHA_AUR_DIR"]).resolve() / "generate.py"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "contrib/aur").mkdir(parents=True)
-        (root / "contrib/aur/packages.toml").write_bytes(manifest.stdout)
-        env = dict(os.environ, CONFIG="", CONFIG_FILE="", GITHUB_REPOSITORY="jmylchreest/awob")
+        (root / ".github/workflows").mkdir(parents=True)
+        (root / ".github/workflows/aur.yml").write_bytes(manifest.stdout)
+        env = dict(os.environ, CONFIG="", CONFIG_FILE=".github/workflows/aur.yml#jobs.preview.with.config", GITHUB_REPOSITORY="jmylchreest/awob")
         run("python3", generator, version_from_tag(tag), assets.resolve(), "ready", cwd=root, env=env)
         return {p.parent.name: p.read_text() for p in root.glob("ready/*/PKGBUILD")}
 

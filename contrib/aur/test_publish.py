@@ -147,7 +147,8 @@ class PreflightTests(unittest.TestCase):
         self.source = self.root / "source"
         self.source.mkdir()
         shutil.copytree(publish.ROOT / "contrib/aur", self.source / "contrib/aur")
-        (self.source / ".github").mkdir()
+        (self.source / ".github/workflows").mkdir(parents=True)
+        shutil.copyfile(publish.ROOT / ".github/workflows/aur.yml", self.source / ".github/workflows/aur.yml")
         shutil.copyfile(publish.ROOT / ".github/aur_known_hosts", self.source / ".github/aur_known_hosts")
         publish.run("git", "init", str(self.source))
         publish.run("git", "add", "contrib/aur", ".github", cwd=self.source)
