@@ -2,7 +2,7 @@
 #
 # Triggered by:
 #   - tag push matching v*  → stable release (gates: clippy/fmt/test)
-#   - workflow_dispatch     → snapshot build; retry AUR via aur.yml on main
+#   - workflow_dispatch     → snapshot build or recover an unpublished signed tag on main
 #
 # What it does:
 #   1. prepare:    derive version from tag (or git describe), decide
@@ -29,6 +29,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      recover-tag:
+        description: Optional signed release tag with no GitHub release yet (main only)
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -68,24 +73,58 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      is_release: ${{ steps.version.outputs.is_release }}
+      version: ${{ steps.recover.outputs.version || steps.version.outputs.version }}
+      is_release: ${{ steps.recover.outputs.version && 'true' || steps.version.outputs.is_release }}
+      revision: ${{ steps.recover.outputs.revision || github.sha }}
+      tag-object: ${{ steps.recover.outputs.tag-object }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
+      - id: recover
+        if: inputs.recover-tag != ''
+        env:
+          TAG: ${{ inputs.recover-tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          object=$(git rev-parse --verify "refs/tags/$TAG^{tag}")
+          sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/git/tags/$object" | jq -e --arg tag "$TAG" --arg sha "$sha" \
+            '.verification.verified and .tag == $tag and .object.sha == $sha'
+          tags=$(gh api "$api/releases" --paginate --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<< "$tags"; then
+            echo "::error::Release already exists. Retry only the AUR workflow if needed."
+            exit 1
+          fi
+          git show "$sha:Cargo.toml" | python3 -c 'import os, sys, tomllib
+          version = tomllib.loads(sys.stdin.read())["workspace"]["package"]["version"]
+          sys.exit(version != os.environ["TAG"][1:])'
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "revision=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag-object=$object" >> "$GITHUB_OUTPUT"
+
       - id: version
+        if: inputs.recover-tag == ''
         uses: jmylchreest/gha-extract-git-version@4dd16f8fe33387e385fc272b89a5ba122bcf0be0
 
     needs: changes
     if: needs.changes.outputs.packages == 'true'
   security:
+    needs: prepare
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check
@@ -99,6 +138,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -106,8 +148,16 @@ jobs:
             build-essential pkg-config \
             libfontconfig1-dev libfreetype6-dev \
             libpipewire-0.3-dev libdbus-1-dev \
-            libudev-dev libxkbcommon-dev makepkg pacman-package-manager
+            libudev-dev libxkbcommon-dev makepkg pacman-package-manager python3-yaml
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jmylchreest/gha-aur
+          ref: a9d29b781dc452bc385430a7de58891fc5282689 # v1.1.0
+          path: gha-aur
+          persist-credentials: false
       - name: Test AUR publication without credentials
+        env:
+          GHA_AUR_DIR: ${{ github.workspace }}/gha-aur
         run: python3 -m unittest discover -s contrib/aur -p 'test_*.py' -v
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -132,6 +182,9 @@ jobs:
             arch: x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
 
       - name: Install system dependencies
         run: |
@@ -201,6 +254,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -273,6 +329,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
@@ -294,12 +353,28 @@ jobs:
     if: needs.prepare.outputs.is_release == 'true' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
 
+      - name: Create the missing release without modifying existing assets
+        if: inputs.recover-tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.recover-tag }}
+          OBJECT: ${{ needs.prepare.outputs.tag-object }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" == "$OBJECT" ]]
+          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes \
+            dist/awob-*.tar.gz dist/awob-*.tar.gz.sha256 dist/awob-*.PKGBUILD
+
       - name: Publish release
+        if: inputs.recover-tag == ''
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: ${{ needs.prepare.outputs.is_release == 'true' && format('v{0}', needs.prepare.outputs.version) || 'snapshot' }}
@@ -318,6 +393,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/aur.yml
     with:
-      release-tag: ${{ github.ref_name }}
+      release-tag: ${{ inputs.recover-tag || github.ref_name }}
     secrets:
       AUR_KEY: ${{ secrets.AUR_KEY }}
