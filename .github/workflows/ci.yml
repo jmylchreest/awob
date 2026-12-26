@@ -155,4 +155,12 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y makepkg pacman-package-manager
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: jmylchreest/gha-aur
+          ref: 42fbca0feae50fa1381fa52e6acbbaa1b5684673
+          path: gha-aur
+          persist-credentials: false
       - run: python3 -m unittest discover -s contrib/aur -p 'test_*.py' -v
+        env:
+          GHA_AUR_DIR: ${{ github.workspace }}/gha-aur
