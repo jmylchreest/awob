@@ -25,7 +25,7 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@d0b073dd993b21674dfc673e76d98ed2131a96d9
+    uses: jmylchreest/gha/.github/workflows/aur.yml@6a37f7851f5db405b9619c22e28ffa700ea405b0
     with:
       packages: awob-bin awob-git awob-listener-backlight-bin awob-listener-battery-bin awob-listener-keyboard-backlight-bin awob-listener-pipewire-bin awob-listener-power-profile-bin awob-listener-wob-bin awob-listeners-all
       tag: ${{ inputs.tag || 'v0.1.10' }}
@@ -33,18 +33,19 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@d0b073dd993b21674dfc673e76d98ed2131a96d9
+    uses: jmylchreest/gha/.github/workflows/aur.yml@6a37f7851f5db405b9619c22e28ffa700ea405b0
     with:
       packages: awob-bin awob-listener-backlight-bin awob-listener-battery-bin awob-listener-keyboard-backlight-bin awob-listener-pipewire-bin awob-listener-power-profile-bin awob-listener-wob-bin awob-listeners-all
       tag: ${{ inputs.tag || github.ref_name }}
       publish: true
+      attach-pkgbuilds: false  # The release job already ships all nine recipes.
     secrets:
       aur_key: ${{ secrets.AUR_KEY }}
   vcs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@d0b073dd993b21674dfc673e76d98ed2131a96d9
+    uses: jmylchreest/gha/.github/workflows/aur.yml@6a37f7851f5db405b9619c22e28ffa700ea405b0
     with:
       packages: awob-git
       publish: true

@@ -6,7 +6,7 @@
 pkgname=awob-git
 pkgver=0.1.10
 pkgrel=1
-pkgdesc="Another Wayland Overlay Bar (VCS build of latest main)"
+pkgdesc='Wayland overlay bar with a daemon and CLI'
 arch=('x86_64' 'aarch64')
 url="https://github.com/jmylchreest/awob"
 license=('MIT')

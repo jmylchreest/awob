@@ -1,0 +1,28 @@
+[defaults]
+license = "MIT"
+archive = "awob-{version}-{arch}-unknown-linux-gnu.tar.gz"
+root = "awob-{version}-{arch}-unknown-linux-gnu"
+binaries = ["bin/{name}"]
+readme = false
+depends = ["awob-bin"]
+conflicts = ["{name}", "awob-git"]
+
+[packages.awob-listener-backlight-bin]
+description = "Display brightness listener for awob"
+
+[packages.awob-listener-battery-bin]
+description = "Battery and AC power listener for awob"
+depends = ["awob-bin", "libudev.so"]
+
+[packages.awob-listener-keyboard-backlight-bin]
+description = "Keyboard backlight listener for awob"
+
+[packages.awob-listener-pipewire-bin]
+description = "PipeWire volume and mute listener for awob"
+depends = ["awob-bin", "pipewire"]
+
+[packages.awob-listener-power-profile-bin]
+description = "Power profile listener for awob"
+
+[packages.awob-listener-wob-bin]
+description = "wob protocol bridge for awob"

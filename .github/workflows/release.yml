@@ -193,9 +193,6 @@ jobs:
     if: always() && needs.prepare.result == 'success' && ((needs.ci.result == 'success' && needs.security.result == 'success') ||
       (github.event_name == 'pull_request' && needs.ci.result == 'skipped' && needs.security.result == 'skipped'))
   package-aur:
-    # Render every binary PKGBUILD with @VERSION@ + @SHA256@ replaced.
-    # Stages each one into its own subdirectory so the matrixed publish
-    # step can `download-artifact` exactly the package it needs.
     name: render AUR PKGBUILDs
     needs: [prepare, build]
     permissions:
@@ -209,7 +206,14 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Render PKGBUILDs
+      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
+        with:
+          mode: attachments
+          assets: artifacts
+          tag: ${{ needs.prepare.outputs.version }}
+          directory: aur-staged
+
+      - name: Render custom recipes and collect release attachments
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -217,10 +221,11 @@ jobs:
           tarball="artifacts/awob-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
           sha=$(sha256sum "$tarball" | cut -d' ' -f1)
 
-          # Each binary PKGBUILD-* template renders to its own
-          # `aur-staged/<pkgname>/PKGBUILD`. The meta-package and the
-          # awob-git PKGBUILD just get @VERSION@ swapped.
-          mkdir -p aur-staged release-aur
+          mkdir -p release-aur
+          for recipe in aur-staged/awob-listener-*-bin/PKGBUILD; do
+              pkgname=$(basename "$(dirname "$recipe")")
+              cp "$recipe" "release-aur/awob-${VERSION}.${pkgname}.PKGBUILD"
+          done
 
           render() {
               local src="$1" pkgname="$2"
@@ -235,12 +240,6 @@ jobs:
           }
 
           render PKGBUILD-bin                              awob-bin
-          render PKGBUILD-listener-pipewire-bin            awob-listener-pipewire-bin
-          render PKGBUILD-listener-battery-bin             awob-listener-battery-bin
-          render PKGBUILD-listener-backlight-bin           awob-listener-backlight-bin
-          render PKGBUILD-listener-keyboard-backlight-bin  awob-listener-keyboard-backlight-bin
-          render PKGBUILD-listener-power-profile-bin       awob-listener-power-profile-bin
-          render PKGBUILD-listener-wob-bin                 awob-listener-wob-bin
           render PKGBUILD-listeners-all-bin                awob-listeners-all
 
           # awob-git is unrendered (no @VERSION@ to substitute beyond
@@ -312,10 +311,11 @@ jobs:
     if: needs.prepare.outputs.is_release == 'true'
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@d0b073dd993b21674dfc673e76d98ed2131a96d9
+    uses: jmylchreest/gha/.github/workflows/aur.yml@6a37f7851f5db405b9619c22e28ffa700ea405b0
     with:
       packages: awob-bin awob-listener-backlight-bin awob-listener-battery-bin awob-listener-keyboard-backlight-bin awob-listener-pipewire-bin awob-listener-power-profile-bin awob-listener-wob-bin awob-listeners-all
       tag: ${{ github.ref_name }}
       publish: true
+      attach-pkgbuilds: false  # The release job already ships all nine recipes.
     secrets:
       aur_key: ${{ secrets.AUR_KEY }}

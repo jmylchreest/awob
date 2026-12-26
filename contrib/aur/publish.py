@@ -61,6 +61,23 @@ def check_pin(pin):
         raise ValueError(f"Missing pinned AUR host key: {pin}")
 
 
+def listeners(tag, assets, source):
+    # Recreate the release attachments from the tagged manifest, never from
+    # downloaded shell code. Older releases only have handwritten templates.
+    manifest = subprocess.run(["git", "show", f"{tag}:contrib/aur/packages.toml"],
+                              cwd=source, capture_output=True)
+    if manifest.returncode:
+        return {}
+    generator = Path(os.environ["GHA_AUR_DIR"]).resolve() / "generate.py"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "contrib/aur").mkdir(parents=True)
+        (root / "contrib/aur/packages.toml").write_bytes(manifest.stdout)
+        env = dict(os.environ, CONFIG="", CONFIG_FILE="", GITHUB_REPOSITORY="jmylchreest/awob")
+        run("python3", generator, version_from_tag(tag), assets.resolve(), "ready", cwd=root, env=env)
+        return {p.parent.name: p.read_text() for p in root.glob("ready/*/PKGBUILD")}
+
+
 def prepare(tag, assets, output, source=ROOT):
     version = version_from_tag(tag)
     check_pin(source / ".github/aur_known_hosts")
@@ -69,8 +86,9 @@ def prepare(tag, assets, output, source=ROOT):
     listed = (assets / (archive + ".sha256")).read_text().split()
     if listed != [checksum, archive]:
         raise ValueError("Release archive checksum or filename mismatch")
+    generated = listeners(tag, assets, source)
     for package, template in PACKAGES.items():
-        expected = subprocess.check_output([
+        expected = generated.get(package) or subprocess.check_output([
             "git", "show", f"{tag}:contrib/aur/{template}"
         ], cwd=source).decode()
         if package != "awob-git":
