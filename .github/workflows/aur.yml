@@ -19,7 +19,7 @@ on:
         required: true
         type: string
       validate:
-        description: Preview validation depth
+        description: Validation depth for non-publishing previews
         type: choice
         options: [metadata, build, full]
         default: metadata
@@ -40,7 +40,7 @@ jobs:
       contents: read
     uses: jmylchreest/gha/.github/workflows/aur.yml@3802e03d85f7f8e8f93054e6a874e3ac1db6abc6
     with:
-      validate: ${{ inputs.validate || 'full' }}
+      validate: ${{ inputs.validate || 'metadata' }}
       config: &recipes |
         defaults:
           license: MIT
