@@ -158,7 +158,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: jmylchreest/gha-aur
-          ref: 3992aaa811538de9ed42e13a1dcb00ea95d216d8
+          ref: 8cee39473dace49dad8f23ac8f048fd364b8fd26
           path: gha-aur
           persist-credentials: false
       - run: python3 -m unittest discover -s contrib/aur -p 'test_*.py' -v

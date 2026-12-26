@@ -209,7 +209,7 @@ jobs:
 
       - name: Check YAML support for the shared recipe config
         run: python3 -c 'import yaml' || python3 -m pip install PyYAML==6.0.3
-      - uses: jmylchreest/gha-aur@3992aaa811538de9ed42e13a1dcb00ea95d216d8
+      - uses: jmylchreest/gha-aur@8cee39473dace49dad8f23ac8f048fd364b8fd26
         with:
           mode: attachments
           config-file: .github/workflows/aur.yml#jobs.preview.with.config
