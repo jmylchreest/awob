@@ -147,7 +147,8 @@ class PreflightTests(unittest.TestCase):
         self.source = self.root / "source"
         self.source.mkdir()
         shutil.copytree(publish.ROOT / "contrib/aur", self.source / "contrib/aur")
-        (self.source / ".github").mkdir()
+        (self.source / ".github/workflows").mkdir(parents=True)
+        shutil.copyfile(publish.ROOT / ".github/workflows/aur.yml", self.source / ".github/workflows/aur.yml")
         shutil.copyfile(publish.ROOT / ".github/aur_known_hosts", self.source / ".github/aur_known_hosts")
         publish.run("git", "init", str(self.source))
         publish.run("git", "add", "contrib/aur", ".github", cwd=self.source)
@@ -157,11 +158,17 @@ class PreflightTests(unittest.TestCase):
         self.assets = self.root / "assets"
         self.assets.mkdir()
         archive = "awob-0.1.9-x86_64-unknown-linux-gnu.tar.gz"
-        (self.assets / archive).write_bytes(b"test archive")
-        sha = hashlib.sha256(b"test archive").hexdigest()
+        import tarfile
+        with tarfile.open(self.assets / archive, "w:gz") as out:
+            for package in publish.PACKAGES:
+                if package.startswith("awob-listener-"):
+                    out.addfile(tarfile.TarInfo(archive[:-7] + "/bin/" + package[:-4]))
+            out.addfile(tarfile.TarInfo(archive[:-7] + "/LICENSE"))
+        generated = publish.listeners("v0.1.9", self.assets, self.source)
+        sha = hashlib.sha256((self.assets / archive).read_bytes()).hexdigest()
         (self.assets / (archive + ".sha256")).write_text(sha + "  " + archive + "\n")
         for package, name in publish.PACKAGES.items():
-            text = (self.source / "contrib/aur" / name).read_text()
+            text = generated.get(package) or (self.source / "contrib/aur" / name).read_text()
             if package != "awob-git":
                 text = text.replace("@VERSION@", "0.1.9").replace("@SHA256@", sha)
             (self.assets / f"awob-0.1.9.{package}.PKGBUILD").write_text(text)

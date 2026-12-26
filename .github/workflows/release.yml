@@ -76,19 +76,7 @@ jobs:
           fetch-depth: 0
 
       - id: version
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            version="${GITHUB_REF#refs/tags/v}"
-            echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "is_release=true" >> "$GITHUB_OUTPUT"
-          else
-            # Manual dispatch: derive a snapshot version.
-            base=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"(.*)".*/\1/')
-            commits=$(git rev-list --count HEAD)
-            sha=$(git rev-parse --short HEAD)
-            echo "version=${base}-dev.${commits}+${sha}" >> "$GITHUB_OUTPUT"
-            echo "is_release=false" >> "$GITHUB_OUTPUT"
-          fi
+        uses: jmylchreest/gha-extract-git-version@4dd16f8fe33387e385fc272b89a5ba122bcf0be0
 
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -205,9 +193,7 @@ jobs:
     if: always() && needs.prepare.result == 'success' && ((needs.ci.result == 'success' && needs.security.result == 'success') ||
       (github.event_name == 'pull_request' && needs.ci.result == 'skipped' && needs.security.result == 'skipped'))
   package-aur:
-    # Render every binary PKGBUILD with @VERSION@ + @SHA256@ replaced.
-    # Stages each one into its own subdirectory so the matrixed publish
-    # step can `download-artifact` exactly the package it needs.
+    if: "!cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success'"
     name: render AUR PKGBUILDs
     needs: [prepare, build]
     permissions:
@@ -221,7 +207,17 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Render PKGBUILDs
+      - name: Check YAML support for the shared recipe config
+        run: python3 -c 'import yaml' || python3 -m pip install PyYAML==6.0.3
+      - uses: jmylchreest/gha-aur@8cee39473dace49dad8f23ac8f048fd364b8fd26 # v1.0.0
+        with:
+          mode: attachments
+          config-file: .github/workflows/aur.yml#jobs.preview.with.config
+          assets: artifacts
+          tag: ${{ needs.prepare.outputs.version }}
+          directory: aur-staged
+
+      - name: Render custom recipes and collect release attachments
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -229,10 +225,11 @@ jobs:
           tarball="artifacts/awob-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
           sha=$(sha256sum "$tarball" | cut -d' ' -f1)
 
-          # Each binary PKGBUILD-* template renders to its own
-          # `aur-staged/<pkgname>/PKGBUILD`. The meta-package and the
-          # awob-git PKGBUILD just get @VERSION@ swapped.
-          mkdir -p aur-staged release-aur
+          mkdir -p release-aur
+          for recipe in aur-staged/awob-listener-*-bin/PKGBUILD; do
+              pkgname=$(basename "$(dirname "$recipe")")
+              cp "$recipe" "release-aur/awob-${VERSION}.${pkgname}.PKGBUILD"
+          done
 
           render() {
               local src="$1" pkgname="$2"
@@ -247,12 +244,6 @@ jobs:
           }
 
           render PKGBUILD-bin                              awob-bin
-          render PKGBUILD-listener-pipewire-bin            awob-listener-pipewire-bin
-          render PKGBUILD-listener-battery-bin             awob-listener-battery-bin
-          render PKGBUILD-listener-backlight-bin           awob-listener-backlight-bin
-          render PKGBUILD-listener-keyboard-backlight-bin  awob-listener-keyboard-backlight-bin
-          render PKGBUILD-listener-power-profile-bin       awob-listener-power-profile-bin
-          render PKGBUILD-listener-wob-bin                 awob-listener-wob-bin
           render PKGBUILD-listeners-all-bin                awob-listeners-all
 
           # awob-git is unrendered (no @VERSION@ to substitute beyond
@@ -275,6 +266,7 @@ jobs:
           path: aur-staged/
 
   verify-artifacts:
+    if: "!cancelled() && needs.prepare.result == 'success' && needs.package-aur.result == 'success'"
     needs: [prepare, package-aur]
     permissions:
       contents: read
@@ -326,6 +318,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/aur.yml
     with:
-      tag: ${{ format('v{0}', needs.prepare.outputs.version) }}
+      release-tag: ${{ github.ref_name }}
     secrets:
       AUR_KEY: ${{ secrets.AUR_KEY }}

@@ -10,7 +10,7 @@
 pkgname=awob-bin
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc="Another Wayland Overlay Bar — daemon + CLI."
+pkgdesc='Wayland overlay bar with a daemon and CLI'
 arch=('x86_64')
 url="https://github.com/jmylchreest/awob"
 license=('MIT')
