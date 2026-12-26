@@ -76,7 +76,7 @@ jobs:
           fetch-depth: 0
 
       - id: version
-        uses: jmylchreest/gha-extract-git-version@ae488acb29a83b8d0e39d5ad534a98f782ff3377
+        uses: jmylchreest/gha-extract-git-version@4dd16f8fe33387e385fc272b89a5ba122bcf0be0
 
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -312,7 +312,7 @@ jobs:
     if: needs.prepare.outputs.is_release == 'true'
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@d94c78e59088474081882a40273000530b35b246
+    uses: jmylchreest/gha/.github/workflows/aur.yml@d0b073dd993b21674dfc673e76d98ed2131a96d9
     with:
       packages: awob-bin awob-listener-backlight-bin awob-listener-battery-bin awob-listener-keyboard-backlight-bin awob-listener-pipewire-bin awob-listener-power-profile-bin awob-listener-wob-bin awob-listeners-all
       tag: ${{ github.ref_name }}
