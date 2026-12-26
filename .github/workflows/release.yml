@@ -375,7 +375,7 @@ jobs:
 
       - name: Publish release
         if: inputs.recover-tag == ''
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           name: ${{ needs.prepare.outputs.is_release == 'true' && format('v{0}', needs.prepare.outputs.version) || 'snapshot' }}
           tag_name: ${{ needs.prepare.outputs.is_release == 'true' && github.ref_name || 'snapshot' }}
